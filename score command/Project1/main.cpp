@@ -137,6 +137,22 @@ int main() {
 			break;
 		}
 		else if (input == 1) {
+			std::string examidtoken;
+			std::cout << "请输入考试编号"<<std::endl;
+			std::cin >> examidtoken;
+			int examid;
+			if (!std::cin) {
+				return 0;
+			}
+			else {
+				if (!parseinteger(examidtoken, examid)||examid < 1) {
+					std::cout << "请输入正整数考试编号" << std::endl;
+					continue;
+				}
+				else {
+					std::cout << "考试编号:" << examid << std::endl;
+				}
+			}
 			std::string input_pnum;
 			int pnum;
 			std::cout << "请输入录入人数(1-100)" << std::endl;
@@ -285,10 +301,60 @@ int main() {
 		else if (input == 5) {
 			std::string examname;
 			std::string examdate;
-			std::cout << "请输入考试名称和考试日期" << std::endl;
-			std::cin >> std::ws;
-			std::getline(std::cin,examname);
-			std::cin >> examdate;
+			std::cout << "请输入考试名称" << std::endl;
+			if (!std::getline(std::cin >> std::ws, examname)) {
+				return 0;
+			}
+			std::cout << "请输入考试日期(YYYY-MM-DD)" << std::endl;
+			if (!std::getline(std::cin >> std::ws, examdate)) {
+				return 0;
+			}
+			const std::string insertexamsql = "INSERT INTO EXAM(EXAM_NAME,EXAM_DATE) VALUES(?,?)";
+			MYSQL_STMT* statement = mysql_stmt_init(connection);
+			if (statement == nullptr) {
+				std::cout << "创建插入语句失败" << std::endl;
+				continue;
+			}
+			else {
+				std::unique_ptr<MYSQL_STMT, decltype(&mysql_stmt_close)> statementowner(statement, &mysql_stmt_close);
+				int preparestatus = mysql_stmt_prepare(statement,insertexamsql.c_str(),static_cast<unsigned long>(insertexamsql.size()));
+				if (preparestatus != 0) {
+					std::cout << "准备插入语句失败" << std::endl;
+					std::cout << mysql_stmt_error(statement) << std::endl;
+					continue;
+				}
+				else {
+					unsigned long examnamelength = static_cast<unsigned long>(examname.size());
+					MYSQL_BIND parameters[2]{};
+					parameters[0].buffer_type = MYSQL_TYPE_STRING;
+					parameters[0].buffer = examname.data();
+					parameters[0].buffer_length = examnamelength;
+					parameters[0].length = &examnamelength;
+					unsigned long examdatelength = static_cast<unsigned long>(examdate.size());
+					parameters[1].buffer_type = MYSQL_TYPE_STRING;
+					parameters[1].buffer = examdate.data();
+					parameters[1].buffer_length = examdatelength;
+					parameters[1].length = &examdatelength;
+					int bindstatus = mysql_stmt_bind_param(statement, parameters);
+					if (bindstatus != 0) {
+						std::cout << "绑定参数失败" << std::endl;
+						std::cout << mysql_stmt_error(statement) << std::endl;
+						continue;
+					}
+					else {
+						int executestatus = mysql_stmt_execute(statement);
+						if (executestatus != 0) {
+							std::cout << "执行插入语句失败" << std::endl;
+							std::cout << mysql_stmt_error(statement) << std::endl;
+							continue;
+						}
+						else {
+							std::cout << "插入成功" << std::endl;
+						}
+					}
+				}
+
+			}
 		}
 		else {
 			std::cout << "无效选项，请输入 0 到 5" << std::endl;
